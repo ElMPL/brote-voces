@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Brote Voces</title>
+  <meta name="theme-color" content="#5ad1b4">
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="marca">
+      <img src="assets/logo.png" class="logo pixel" alt="Brote">
+      <div>
+        <h1>Brote <span>Voces</span></h1>
+        <p class="sub" id="trackName">Sin canción todavía</p>
+      </div>
+    </div>
+    <div class="acciones">
+      <label class="btn" title="Subir una canción (audio o video)">
+        <input type="file" id="fileTrack" accept="audio/*,video/*" hidden>
+        <svg viewBox="0 0 16 16"><path d="M6 2h8v2H8v8a2 2 0 1 1-2-2V2z"/></svg>
+        <span>Canción</span>
+      </label>
+      <button class="btn" id="btnAjustes" title="Micrófono, cámara y desfase">
+        <svg viewBox="0 0 16 16"><path d="M7 1h2l.4 2 1.6.7 1.7-1.2 1.4 1.4-1.2 1.7.7 1.6 2 .4v2l-2 .4-.7 1.6 1.2 1.7-1.4 1.4-1.7-1.2-1.6.7L9 15H7l-.4-2-1.6-.7-1.7 1.2-1.4-1.4 1.2-1.7L2.4 9 .4 8.6v-2l2-.4.7-1.6-1.2-1.7 1.4-1.4 1.7 1.2 1.6-.7zM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+        <span>Ajustes</span>
+      </button>
+      <button class="btn" id="btnExportar" title="Bajar el video o el audio final">
+        <svg viewBox="0 0 16 16"><path d="M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z"/></svg>
+        <span>Exportar</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="escenario" id="stage">
+      <div class="hojitas" aria-hidden="true"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="centro" id="centro">
+        <canvas id="stageBrote" class="pixel" width="32" height="32"></canvas>
+        <p id="stageMsg"></p>
+      </div>
+      <div class="cuenta" id="countdown"></div>
+      <div class="aviso" id="avisoAuris">🎧 Con auriculares la pista no se cuela en tu voz</div>
+      <div class="rec-badge" id="recBadge"><i></i>GRABANDO</div>
+      <div class="ocupado" id="busy">
+        <canvas id="busyBrote" class="pixel" width="32" height="32"></canvas>
+        <p id="busyText">Un momento…</p>
+        <div class="barra"><i id="busyBar"></i></div>
+      </div>
+    </section>
+
+    <aside class="panel voces">
+      <div class="voces-head">
+        <h2>Voces</h2>
+        <span class="contador" id="countVoces">0</span>
+      </div>
+      <div class="pista-ctrl" id="pistaCtrl">
+        <span class="chip pista"></span>
+        <span class="nombre-pista">Pista</span>
+        <input type="range" id="volPista" min="0" max="1.5" step="0.01" value="1" title="Volumen de la pista">
+      </div>
+      <ul id="listaVoces"></ul>
+      <p class="vacio" id="vacio">Todavía no grabaste ninguna voz.<br>Tocá <b>●</b> para la primera.</p>
+    </aside>
+  </main>
+
+  <section class="panel transporte">
+    <div class="grupo">
+      <button class="redondo" id="btnInicio" title="Al principio (Inicio)">
+        <svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg>
+      </button>
+      <button class="redondo grande" id="btnPlay" title="Reproducir / pausar (Espacio)">
+        <svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>
+        <svg class="i-pausa" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>
+      </button>
+      <button class="redondo grande rec" id="btnRec" title="Grabar una voz nueva (R)">
+        <svg class="i-rec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>
+        <svg class="i-stop" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg>
+      </button>
+    </div>
+    <div class="tiempo"><b id="tNow">0:00.0</b><span id="tDur">/ 0:00</span></div>
+    <div class="seg" id="modoGrab" title="Qué grabar en la próxima voz">
+      <button data-modo="video">🎥 Video</button>
+      <button data-modo="audio">🎙️ Audio</button>
+    </div>
+    <div class="tono" title="Tono de la canción en semitonos">
+      <span class="etq">Tono</span>
+      <button class="mini" id="tonoMenos" title="Bajar medio tono">♭</button>
+      <output id="tonoVal">0</output>
+      <button class="mini" id="tonoMas" title="Subir medio tono">♯</button>
+    </div>
+    <div class="vumetro" title="Nivel del micrófono"><i id="vu"></i></div>
+  </section>
+
+  <section class="panel linea">
+    <canvas id="timeline"></canvas>
+  </section>
+
+  <dialog id="dlgAjustes" class="panel dlg">
+    <form method="dialog" class="dlg-head">
+      <h2>Ajustes</h2>
+      <button class="mini" value="x" title="Cerrar">✕</button>
+    </form>
+
+    <div class="campo">
+      <label for="selMic">Micrófono</label>
+      <select id="selMic"><option value="">Predeterminado</option></select>
+    </div>
+    <div class="campo">
+      <label for="selCam">Cámara</label>
+      <select id="selCam"><option value="">Predeterminada</option></select>
+    </div>
+
+    <div class="caja">
+      <h3>Desfase del micrófono</h3>
+      <p class="ayuda">Entre que suena la pista y que tu voz llega a la app pasan unos milisegundos. La app los descuenta en cada voz para que todo quede justo encima del tiempo.</p>
+      <div class="lat-valor">
+        <canvas id="calBrote" class="pixel" width="32" height="32"></canvas>
+        <div>
+          <b id="latMs">— ms</b>
+          <small id="latFuente">estimado</small>
+        </div>
+      </div>
+      <div class="fila">
+        <button class="btn" id="calAuto" type="button">🔊 Medir con parlantes</button>
+        <button class="btn" id="calClap" type="button">👏 Medir aplaudiendo</button>
+      </div>
+      <p class="ayuda" id="calEstado">Con parlantes: subí el volumen y dejá el micrófono cerca. Con auriculares (incluso bluetooth): aplaudí junto con cada pitido.</p>
+      <div class="fila">
+        <input type="range" id="latSlider" min="0" max="600" step="1" value="0">
+        <button class="mini texto" id="latReset" type="button" title="Volver al valor estimado">estimar</button>
+      </div>
+      <button class="btn ancho" id="latAplicar" type="button" hidden>Corregir también las voces ya grabadas</button>
+    </div>
+
+    <label class="check"><input type="checkbox" id="chkMonitor"> Escucharme mientras grabo <small>(mejor con auriculares con cable)</small></label>
+    <label class="check"><input type="checkbox" id="chkTodas"> Mostrar todas las voces siempre <small>(si no, aparecen a medida que suenan)</small></label>
+    <div class="campo">
+      <label for="selCuenta">Cuenta regresiva antes de grabar</label>
+      <select id="selCuenta">
+        <option value="0">Sin cuenta</option>
+        <option value="3">3 segundos</option>
+        <option value="5">5 segundos</option>
+      </select>
+    </div>
+    <button class="btn peligro ancho" id="btnNuevo" type="button">Empezar un proyecto nuevo</button>
+  </dialog>
+
+  <dialog id="dlgExportar" class="panel dlg">
+    <form method="dialog" class="dlg-head">
+      <h2>Exportar</h2>
+      <button class="mini" value="x" title="Cerrar">✕</button>
+    </form>
+    <div class="campo">
+      <label>Formato del video</label>
+      <div class="seg" id="fmtVideo">
+        <button data-fmt="vertical" type="button">Vertical 9:16</button>
+        <button data-fmt="cuadrado" type="button">Cuadrado</button>
+        <button data-fmt="horizontal" type="button">Horizontal 16:9</button>
+      </div>
+    </div>
+    <p class="ayuda">El video se arma reproduciendo la canción entera, así que tarda lo mismo que dura. Dejá esta pestaña a la vista mientras tanto.</p>
+    <div class="vista-export"><canvas id="exportCanvas"></canvas></div>
+    <div class="barra"><i id="exportBar"></i></div>
+    <p class="ayuda" id="exportEstado"></p>
+    <div class="fila">
+      <button class="btn primario" id="btnExpVideo" type="button">🎬 Exportar video</button>
+      <button class="btn" id="btnExpWav" type="button">🎵 Solo audio (WAV)</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

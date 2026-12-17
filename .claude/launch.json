@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "brote-voces",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["servidor.py", "8770"],
+      "port": 8770
+    }
+  ]
+}
