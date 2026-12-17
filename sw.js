@@ -1,10 +1,10 @@
 // Deja la app abierta sin conexión. Primero intenta la red (así siempre llega
 // la versión nueva) y si no hay, usa lo guardado.
-const CACHE = 'brote-voces-v1';
+const CACHE = 'brote-voces-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/main.js', 'js/engine.js', 'js/stage.js', 'js/layout.js', 'js/timeline.js', 'js/brote.js',
-  'js/store.js', 'js/calibrate.js', 'js/export.js', 'js/capture-worklet.js', 'js/pitch-worker.js',
+  'js/editor.js', 'js/store.js', 'js/calibrate.js', 'js/export.js', 'js/capture-worklet.js', 'js/pitch-worker.js',
   'assets/logo.png', 'assets/brote.png', 'assets/icon-192.png', 'assets/apple-touch-icon.png',
 ];
 

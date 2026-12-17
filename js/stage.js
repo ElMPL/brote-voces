@@ -117,7 +117,7 @@ export class Stage {
       if (t.muted) continue;
       if (!running || this.showAll) { ids.push(t.id); continue; }
       const st = this.eng.start(t), en = this.eng.end(t);
-      if (time >= st - 0.05 && time <= en) ids.push(t.id);
+      if (time >= st - 0.05 && time <= en && !this.eng.silentAt(t, time)) ids.push(t.id);
     }
     if (this.tiles.has('live')) ids.push('live');
     return ids;

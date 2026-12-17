@@ -1,4 +1,5 @@
-import { Engine, COLORES } from './engine.js';
+import { Engine, COLORES, cleanEdit } from './engine.js';
+import { Editor } from './editor.js';
 import { Stage } from './stage.js';
 import { Timeline, fmt } from './timeline.js';
 import { BroteActor, drawBrote } from './brote.js';
@@ -11,7 +12,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TITULO = 'Brote Voces';
 
 const eng = new Engine();
-let stage, timeline;
+let stage, timeline, editor;
+const history = []; // ediciones para deshacer
 const ui = {
   mode: 'idle', // idle | play | count | rec | busy | export
   recMode: localStorage.getItem('modoGrabacion') || 'video',
@@ -55,12 +57,12 @@ function saveMeta() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     store.set('meta', {
-      track: eng.track ? { name: eng.track.name } : null,
+      track: eng.track ? { name: eng.track.name, edit: eng.track.edit } : null,
       semis: eng.semis,
       trackVolume: eng.trackGain.gain.value,
       nextId: eng.nextId,
       takes: eng.takes.map((t) => ({
-        id: t.id, name: t.name, color: t.color, sampleRate: t.sampleRate,
+        id: t.id, dataId: t.dataId, edit: t.edit, name: t.name, color: t.color, sampleRate: t.sampleRate,
         trackStart: t.trackStart, nudge: t.nudge, latUsed: t.latUsed,
         videoOffset: t.videoOffset, videoDuration: t.videoDuration,
         volume: t.volume, muted: t.muted, semis: t.semis,
@@ -77,12 +79,15 @@ async function restore() {
   try {
     if (meta.track) {
       const blob = await store.get('track');
-      if (blob) await eng.loadTrack(blob, meta.track.name);
+      if (blob) await eng.loadTrack(blob, meta.track.name, meta.track.edit);
     }
     eng.trackGain.gain.value = meta.trackVolume ?? 1;
     $('#volPista').value = eng.trackGain.gain.value;
+    const loaded = {}; // una voz dividida comparte la grabación original
     for (const tm of meta.takes || []) {
-      const data = await store.get('take:' + tm.id);
+      const key = 'take:' + (tm.dataId ?? tm.id);
+      if (!(key in loaded)) loaded[key] = await store.get(key);
+      const data = loaded[key];
       if (!data) continue;
       eng.addTake({ ...tm, pcm: data.pcm, videoBlob: data.videoBlob });
     }
@@ -106,6 +111,7 @@ function refresh() {
   stage.sync(eng.takes);
   renderTakes();
   $('#trackName').textContent = eng.track ? eng.track.name : 'Sin canción todavía';
+  $('#btnEditarPista').hidden = !eng.track;
   updButtons();
 }
 
@@ -150,6 +156,7 @@ function renderTakes() {
       <input class="nombre" maxlength="24" aria-label="Nombre de la voz">
       <div class="botones">
         <span title="${t.videoBlob ? 'Voz con video' : 'Solo audio'}">${t.videoBlob ? '🎥' : '🎙️'}</span>
+        <button class="mini editar" title="Cortar esta voz">✂️</button>
         <button class="mini mute ${t.muted ? 'on' : ''}" title="${t.muted ? 'Activar' : 'Silenciar'}"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10L5 10H2z"/>${t.muted ? '<path d="M11 5l4 6M15 5l-4 6" stroke="currentColor" stroke-width="1.8"/>' : '<path d="M11 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6"/>'}</svg></button>
         <button class="mini borrar" title="Borrar esta voz">✕</button>
       </div>
@@ -173,13 +180,15 @@ function renderTakes() {
       e.stopPropagation();
       t.muted = !t.muted; eng.applyGain(t); renderTakes(); saveMeta();
     });
+    li.querySelector('.editar').addEventListener('click', (e) => { e.stopPropagation(); openEditor({ kind: 'take', take: t }); });
     li.querySelector('.borrar').addEventListener('click', async (e) => {
       e.stopPropagation();
       if (ui.mode === 'rec' || ui.mode === 'count') return;
       if (!confirm(`¿Borrar "${t.name}"? No se puede deshacer.`)) return;
       eng.removeTake(t.id);
       if (ui.selected === t.id) ui.selected = null;
-      await store.del('take:' + t.id).catch(() => {});
+      if (!eng.takes.some((o) => o.dataId === t.dataId)) await store.del('take:' + t.dataId).catch(() => {});
+      for (let i = history.length - 1; i >= 0; i--) if (history[i].id === t.id || history[i].newId === t.id) history.splice(i, 1);
       eng.restart();
       refresh(); saveMeta();
     });
@@ -197,6 +206,86 @@ function selectTake(id) {
   renderTakes();
 }
 
+// ---------- editor de audio ----------
+function openEditor(target) {
+  if (ui.mode !== 'idle' && ui.mode !== 'play') return;
+  if (ui.mode === 'play') stopPlay(false);
+  editor.open(target);
+}
+
+function afterEdit() {
+  eng.restart();
+  stage.sync(eng.takes);
+  renderTakes();
+  saveMeta();
+}
+
+/** Cambia la edición de una voz o de la canción (guardando cómo estaba para deshacer). */
+async function setEdit(target, edit) {
+  if (target.kind === 'take') {
+    const t = target.take;
+    history.push({ type: 'take', id: t.id, prev: cleanEdit(t.edit) });
+    t.edit = edit;
+    eng.rebuildTake(t);
+    afterEdit();
+    return;
+  }
+  const tr = eng.track;
+  const shift = edit.in - tr.edit.in;
+  history.push({ type: 'track', prev: cleanEdit(tr.edit), shift });
+  await applyTrackEdit(edit, shift);
+}
+
+/** La canción cambia de comienzo: las voces se corren igual para seguir en el tiempo. */
+async function applyTrackEdit(edit, shift) {
+  const tr = eng.track;
+  tr.edit = edit;
+  for (const t of eng.takes) t.trackStart -= shift;
+  eng.pos = Math.max(0, eng.pos - shift);
+  eng.rebuildTrack();
+  if (eng.semis) await applySemis(eng.semis, true);
+  afterEdit();
+}
+
+function splitTake(t, at) {
+  const e = t.edit;
+  const out = e.out ?? eng.rawDuration(t);
+  if (at <= e.in + 0.05 || at >= out - 0.05) { toast('Poné el cursor dentro de la voz para dividirla'); return; }
+  const prev = cleanEdit(e);
+  const n = eng.takes.length;
+  const second = eng.addTake({
+    id: eng.nextId, dataId: t.dataId, name: `${t.name} (b)`, color: COLORES[n % COLORES.length],
+    sampleRate: t.sampleRate, pcm: t.raw, trackStart: t.trackStart, nudge: t.nudge, latUsed: t.latUsed,
+    videoBlob: t.videoBlob, videoOffset: t.videoOffset, videoDuration: t.videoDuration,
+    volume: t.volume, muted: t.muted, semis: t.semis,
+    edit: { in: at, out: e.out, sil: e.sil.filter(([, b]) => b > at) },
+  });
+  // que quede justo debajo de la original
+  eng.takes.splice(eng.takes.indexOf(second), 1);
+  eng.takes.splice(eng.takes.indexOf(t) + 1, 0, second);
+  t.edit = { in: e.in, out: at, sil: e.sil.filter(([a]) => a < at) };
+  eng.rebuildTake(t);
+  history.push({ type: 'split', id: t.id, newId: second.id, prev });
+  afterEdit();
+  toast(`Listo: ahora hay "${t.name}" y "${second.name}"`);
+}
+
+async function undoEdit() {
+  const h = history.pop();
+  if (!h) return;
+  if (h.type === 'track') {
+    if (!eng.track) return;
+    await applyTrackEdit(h.prev, -h.shift);
+    return;
+  }
+  const t = eng.takes.find((o) => o.id === h.id);
+  if (!t) return;
+  if (h.type === 'split') { eng.removeTake(h.newId); stage.sync(eng.takes); }
+  t.edit = h.prev;
+  eng.rebuildTake(t);
+  afterEdit();
+}
+
 // ---------- reproducción ----------
 async function startPlay() {
   await eng.resume();
@@ -210,6 +299,7 @@ async function startPlay() {
   updButtons();
 }
 function stopPlay(back) {
+  ui.stopAt = null;
   eng.stop();
   if (back) eng.pos = ui.playFrom;
   ui.mode = 'idle';
@@ -381,6 +471,7 @@ async function loadTrackFile(file) {
   try {
     eng.semis = ui.semisTarget;
     await eng.loadTrack(file, file.name.replace(/\.[^.]+$/, ''));
+    history.length = 0;
     await store.set('track', file);
     saveMeta();
     toast('¡Canción lista! Tocá ● para grabar la primera voz');
@@ -591,6 +682,7 @@ function bindUI() {
     if (!confirm('¿Empezar de cero? Se borran la canción y todas las voces de este proyecto.')) return;
     await store.clear().catch(() => {});
     eng.clear();
+    history.length = 0;
     ui.selected = null; ui.semisTarget = 0;
     renderSemis();
     refresh();
@@ -609,6 +701,7 @@ function bindUI() {
   $('#btnExpVideo').addEventListener('click', doExportVideo);
   $('#btnExpWav').addEventListener('click', doExportWav);
   $('#btnCompartir').addEventListener('click', shareFile);
+  $('#btnEditarPista').addEventListener('click', () => openEditor({ kind: 'track' }));
   $('#dlgExportar').addEventListener('cancel', (e) => { if (ui.exportJob) e.preventDefault(); });
   $('#dlgExportar').addEventListener('close', () => { if (ui.exportJob) ui.exportJob.cancel(); });
 
@@ -642,6 +735,7 @@ function loop(ts) {
   const time = ui.mode === 'export' ? eng.time() : eng.heardTime();
 
   if (ui.mode === 'play' && eng.time() >= eng.duration() + 0.1) stopPlay(true);
+  if (ui.mode === 'play' && ui.stopAt != null && eng.heardTime() >= ui.stopAt) { ui.stopAt = null; stopPlay(true); }
   if (ui.mode === 'rec' && eng.track && eng.time() >= eng.track.buffer.duration + 0.4) finishRec();
 
   const mic = eng.stream ? eng.micLevel() : 0;
@@ -686,6 +780,12 @@ async function init() {
     return;
   }
   timeline = new Timeline($('#timeline'), eng, { onSeek: seek, onSelect: selectTake });
+  editor = new Editor(eng, {
+    setEdit: setEdit, split: splitTake, undo: undoEdit, canUndo: () => history.length > 0,
+    playMix: (a, b) => { if (ui.mode === 'play') stopPlay(false); eng.pos = Math.max(0, a); startPlay().then(() => { ui.stopAt = b; ui.playFrom = Math.max(0, a); }); },
+    stopMix: () => { if (ui.mode === 'play') stopPlay(true); },
+    toast,
+  });
   bindUI();
   renderSemis();
   refresh();

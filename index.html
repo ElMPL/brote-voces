@@ -66,7 +66,10 @@
       <div class="pista-ctrl" id="pistaCtrl">
         <span class="chip pista"></span>
         <span class="nombre-pista">Pista</span>
-        <input type="range" id="volPista" min="0" max="1.5" step="0.01" value="1" title="Volumen de la pista">
+        <div class="botones">
+          <input type="range" id="volPista" min="0" max="1.5" step="0.01" value="1" title="Volumen de la pista">
+          <button class="mini" id="btnEditarPista" type="button" title="Cortar la canción" hidden>✂️</button>
+        </div>
       </div>
       <ul id="listaVoces"></ul>
       <p class="vacio" id="vacio">Todavía no grabaste ninguna voz.<br>Tocá <b>●</b> para la primera.</p>
@@ -177,6 +180,35 @@
       <button class="btn" id="btnExpWav" type="button">🎵 Solo audio (WAV)</button>
     </div>
     <button class="btn primario ancho" id="btnCompartir" type="button" hidden>📤 Compartir o guardar</button>
+  </dialog>
+
+  <dialog id="dlgEditor" class="panel dlg dlg-ancho">
+    <form method="dialog" class="dlg-head">
+      <h2 id="edTitulo">Editar</h2>
+      <button class="mini" value="x" title="Cerrar">✕</button>
+    </form>
+    <p class="ayuda" id="edAyuda"></p>
+    <canvas id="edOnda"></canvas>
+    <div class="fila ed-zoom">
+      <button class="mini" id="edZoomMenos" type="button" title="Alejar">−</button>
+      <input type="range" id="edScroll" min="0" max="1000" value="0" title="Moverse por la onda">
+      <button class="mini" id="edZoomMas" type="button" title="Acercar">+</button>
+      <button class="mini texto" id="edZoomSel" type="button" title="Acercar a la selección">ver selección</button>
+    </div>
+    <p class="ed-info" id="edInfo"></p>
+    <div class="fila">
+      <button class="btn" id="edPlay" type="button">▶ Escuchar</button>
+      <label class="check"><input type="checkbox" id="edSolo"> <span id="edSoloTxt">Solo esta voz</span></label>
+    </div>
+    <div class="fila ed-acciones">
+      <button class="btn" id="edRecortar" type="button">✂️ Dejar solo la selección</button>
+      <button class="btn" id="edBorrar" type="button">🧽 Borrar la selección</button>
+      <button class="btn" id="edDividir" type="button">➗ Dividir en el cursor</button>
+    </div>
+    <div class="fila">
+      <button class="btn" id="edDeshacer" type="button">↶ Deshacer</button>
+      <button class="btn peligro" id="edOriginal" type="button">Volver al original</button>
+    </div>
   </dialog>
 
   <div class="toast" id="toast"></div>

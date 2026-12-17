@@ -21,7 +21,13 @@ Hace falta Chrome o Edge. El navegador deja usar el micrófono y la cámara solo
 3. Elegí **🎥 Video** o **🎙️ Audio** y tocá **●**. Después de la cuenta regresiva arranca la pista y se graba tu voz.
 4. Cuando termina, el cabezal vuelve al lugar donde empezaste: tocá ● otra vez para grabar otra voz encima mientras escuchás las anteriores.
 5. Hacé clic en la línea de tiempo para empezar desde otro punto.
-6. **Exportar**: video final (vertical, cuadrado u horizontal, en mp4 si el navegador puede) o solo el audio (WAV).
+6. **Cortar (✂️)**: cada voz y la canción tienen un editor. Arrastrás sobre la onda para elegir una parte (con − y + hacés zoom, y podés mover los bordes de la selección) y elegís:
+   - *Dejar solo la selección*: recorta el principio y el final.
+   - *Borrar la selección*: ese tramo queda en silencio y el resto no se corre del tiempo. Si es una voz con video, el video tampoco aparece en esa parte.
+   - *Dividir en el cursor*: parte una voz en dos, cada una con su volumen.
+   - *Deshacer* y *Volver al original*: los cortes nunca borran la grabación original.
+   Si recortás el principio de la canción, todas las voces se corren con ella y siguen en el tiempo.
+7. **Exportar**: video final (vertical, cuadrado u horizontal, en mp4 si el navegador puede) o solo el audio (WAV).
 
 Atajos: Espacio reproduce o pausa, R graba, Inicio vuelve al principio.
 

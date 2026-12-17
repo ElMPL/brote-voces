@@ -151,12 +151,27 @@ export class Engine {
   frameAt(t) { return Math.round(t * this.ctx.sampleRate); }
 
   // ---------- pista ----------
-  async loadTrack(blob, name) {
+  // La canción original (raw) nunca se toca: los cortes son una "edición"
+  // ({in, out, sil}) que se aplica encima y se puede deshacer.
+  async loadTrack(blob, name, edit) {
     const ab = await blob.arrayBuffer();
-    const buffer = await this.ctx.decodeAudioData(ab);
-    this.track = { name, blob, buffer, cache: new Map([[0, buffer]]), peaks: peaks(buffer, 2400) };
-    this.current = buffer;
+    const raw = await this.ctx.decodeAudioData(ab);
+    this.track = { name, blob, raw, edit: cleanEdit(edit) };
+    this.rebuildTrack();
     if (this.semis) await this.setSemitones(this.semis);
+  }
+  /** Vuelve a armar la canción editada (el cambio de tono se rehace aparte). */
+  rebuildTrack() {
+    const tr = this.track, raw = tr.raw;
+    const chs = [];
+    for (let c = 0; c < raw.numberOfChannels; c++) chs.push(raw.getChannelData(c));
+    const out = renderEdit(chs, raw.sampleRate, tr.edit);
+    const buffer = this.ctx.createBuffer(out.length, Math.max(1, out[0].length), raw.sampleRate);
+    out.forEach((ch, c) => buffer.copyToChannel(ch, c));
+    tr.buffer = buffer;
+    tr.cache = new Map([[0, buffer]]);
+    tr.peaks = peaks(buffer, 2400);
+    this.current = this.semis === 0 ? buffer : null;
   }
 
   /** Cambia el tono de la pista. Rechaza con 'cancelado' si llega otro pedido. */
@@ -191,20 +206,16 @@ export class Engine {
   // ---------- voces ----------
   /** Agrega una voz a partir de sus datos guardados. */
   addTake(d) {
-    const ctx = this.ctx;
-    const buffer = ctx.createBuffer(1, Math.max(1, d.pcm.length), d.sampleRate);
-    buffer.copyToChannel(d.pcm, 0);
-    const gain = ctx.createGain();
+    const gain = this.ctx.createGain();
     gain.connect(this.takesBus);
     const take = {
       id: d.id, name: d.name, color: d.color,
-      sampleRate: d.sampleRate, pcm: d.pcm, buffer, gain,
-      env: envelope(d.pcm, d.sampleRate),
+      sampleRate: d.sampleRate, raw: d.pcm, dataId: d.dataId ?? d.id, edit: cleanEdit(d.edit), gain,
       trackStart: d.trackStart, nudge: d.nudge || 0, latUsed: d.latUsed ?? null,
       videoBlob: d.videoBlob || null, videoOffset: d.videoOffset || 0, videoDuration: d.videoDuration || 0,
       volume: d.volume ?? 1, muted: !!d.muted, semis: d.semis || 0,
     };
-    take.duration = buffer.duration;
+    this.rebuildTake(take);
     this.takes.push(take);
     this.nextId = Math.max(this.nextId, take.id + 1);
     this.applyGain(take);
@@ -216,10 +227,27 @@ export class Engine {
     this.takes[i].gain.disconnect();
     this.takes.splice(i, 1);
   }
+  /** Arma el audio de la voz con sus cortes aplicados. */
+  rebuildTake(t) {
+    const [pcm] = renderEdit([t.raw], t.sampleRate, t.edit);
+    const buffer = this.ctx.createBuffer(1, Math.max(1, pcm.length), t.sampleRate);
+    buffer.copyToChannel(pcm, 0);
+    t.buffer = buffer;
+    t.env = envelope(pcm, t.sampleRate);
+    t.duration = buffer.duration;
+  }
   applyGain(t) { t.gain.gain.value = t.muted ? 0 : t.volume; }
-  start(t) { return t.trackStart + t.nudge; }
+  /** Dónde cae en la canción la muestra 0 de la grabación original. */
+  origin(t) { return t.trackStart + t.nudge; }
+  rawDuration(t) { return t.raw.length / t.sampleRate; }
+  start(t) { return this.origin(t) + t.edit.in; }
   end(t) { return this.start(t) + t.duration; }
-  videoStart(t) { return this.start(t) + t.videoOffset; }
+  videoStart(t) { return this.origin(t) + t.videoOffset; }
+  /** ¿Esa parte de la voz fue borrada? */
+  silentAt(t, time) {
+    const r = time - this.origin(t);
+    return t.edit.sil.some(([a, b]) => r >= a && r <= b);
+  }
   /** Nivel (0..1) de una voz en un momento de la canción. */
   levelAt(t, time) {
     const i = Math.floor((time - this.start(t)) * 50);
@@ -434,4 +462,45 @@ function env1k(x, sr) {
     out[i] = Math.sqrt(s / Math.max(1, b - a));
   }
   return out;
+}
+
+// ---------- ediciones ----------
+export function cleanEdit(e) {
+  return { in: e?.in || 0, out: e?.out ?? null, sil: (e?.sil || []).map(([a, b]) => [a, b]) };
+}
+
+/** Agrega un tramo borrado y junta los que se pisan. */
+export function addSilence(list, a, b) {
+  const all = [...list.map(([x, y]) => [x, y]), [a, b]].sort((p, q) => p[0] - q[0]);
+  const out = [];
+  for (const r of all) {
+    const last = out[out.length - 1];
+    if (last && r[0] <= last[1] + 0.001) last[1] = Math.max(last[1], r[1]);
+    else out.push(r);
+  }
+  return out;
+}
+
+/** Aplica una edición: recorta entre in y out, deja en silencio los tramos borrados y suaviza los bordes. */
+export function renderEdit(chs, sr, edit) {
+  const n = chs[0].length;
+  const a = Math.max(0, Math.min(n, Math.round(edit.in * sr)));
+  const b = edit.out == null ? n : Math.max(a, Math.min(n, Math.round(edit.out * sr)));
+  const F = Math.round(sr * 0.006); // 6 ms para que los cortes no hagan "clic"
+  return chs.map((ch) => {
+    const o = ch.slice(a, b);
+    const L = o.length;
+    const fadeIn = (i0) => { for (let i = 0; i < F && i0 + i < L; i++) o[i0 + i] *= i / F; };
+    const fadeOut = (i1) => { for (let i = 0; i < F && i1 - i >= 0; i++) o[i1 - i] *= i / F; };
+    if (a > 0) fadeIn(0);
+    if (b < n) fadeOut(L - 1);
+    for (const [s0, s1] of edit.sil) {
+      const i0 = Math.max(0, Math.round(s0 * sr) - a), i1 = Math.min(L, Math.round(s1 * sr) - a);
+      if (i1 <= 0 || i0 >= L || i1 <= i0) continue;
+      o.fill(0, i0, i1);
+      if (i0 > 0) fadeOut(i0 - 1);
+      if (i1 < L) fadeIn(i1);
+    }
+    return o;
+  });
 }

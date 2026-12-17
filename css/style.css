@@ -23,7 +23,9 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body > * { flex-shrink: 0; }
 body {
   font-family: var(--fuente);
   color: var(--tinta);
@@ -268,6 +270,19 @@ input[type=range] { accent-color: var(--brote); height: 22px; cursor: pointer; }
 }
 .toast.on { opacity: 1; translate: -50% 0; }
 
+/* ---------- editor ---------- */
+.dlg-ancho { width: min(860px, 96vw); }
+#edOnda {
+  width: 100%; height: 200px; display: block; border: 3px solid var(--tinta); border-radius: 12px;
+  touch-action: none; cursor: crosshair; background: var(--agua-50);
+}
+.ed-zoom input[type=range] { flex: 1; }
+.ed-info { margin: 4px 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ed-acciones .btn { flex: 1 1 180px; justify-content: center; }
+.pista-ctrl .botones { display: flex; align-items: center; gap: 6px; }
+.pista-ctrl .mini, .voz .editar { width: 28px; height: 28px; font-size: 13px; border-width: 2px; box-shadow: 0 2px 0 var(--tinta); }
+#volPista { width: 120px; }
+
 /* ---------- celular ---------- */
 button, .btn, label, .seg, .tono { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .dlg { overflow: auto; }
@@ -308,4 +323,6 @@ button, .btn, label, .seg, .tono { touch-action: manipulation; -webkit-user-sele
   .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
   .centro p { font-size: 15px; }
   .cuenta { font-size: min(30vh, 160px); }
+  #edOnda { height: 160px; }
+  .dlg { padding: 12px; }
 }
