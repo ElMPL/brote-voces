@@ -4,7 +4,14 @@ App para cantar encima de una canción y sumar varias voces tuyas, una arriba de
 
 ## Cómo abrirla
 
-Doble clic en `abrir.bat` (o `python servidor.py`), y se abre en `http://localhost:8770`.
+**En el celular (o cualquier lado):** https://elmpl.github.io/brote-voces/
+- Android (Chrome): menú ⋮ → *Agregar a la pantalla principal* / *Instalar app*.
+- iPhone (Safari): botón Compartir → *Agregar a inicio*.
+Las grabaciones quedan guardadas solo en el teléfono, nunca se suben.
+
+**En la PC, sin internet:**
+
+doble clic en `abrir.bat` (o `python servidor.py`), y se abre en `http://localhost:8770`.
 Hace falta Chrome o Edge. El navegador deja usar el micrófono y la cámara solo en localhost o https, por eso se sirve con ese mini servidor.
 
 ## Cómo se usa
@@ -38,3 +45,7 @@ El proyecto se guarda solo en el navegador (IndexedDB). *Empezar un proyecto nue
 - `js/calibrate.js`: medición del desfase
 - `js/stage.js`, `js/layout.js`: mosaicos de video que aparecen a medida que suenan
 - `js/timeline.js`, `js/export.js`, `js/store.js`, `js/brote.js` (Brote en pixel art, portado de `dev/brote/src/Sprite.cs`)
+
+## Publicar cambios
+
+`git push` actualiza la página de GitHub Pages en uno o dos minutos. Si la app instalada no se actualiza, cerrala y abrila de nuevo.
