@@ -15,7 +15,15 @@ export const COLORES = ['#f58fa0', '#f2b84b', '#9ad648', '#b58cff', '#7fd0ff', '
 const TAKE_MIMES = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
 export function pickMime(list) {
   if (typeof MediaRecorder === 'undefined') return '';
-  return list.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const v = document.createElement('video');
+  // que el navegador pueda grabarlo *y* reproducirlo (Safari graba mp4, Chrome webm)
+  return list.find((m) => MediaRecorder.isTypeSupported(m) && v.canPlayType(m.split(';')[0]) !== '')
+    || list.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+}
+
+/** iPhone/iPad: que el modo silencio no apague la app y que el mic conviva con la música. */
+export function setAudioSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* no disponible */ }
 }
 
 export class Engine {
@@ -40,6 +48,7 @@ export class Engine {
   }
 
   async init() {
+    setAudioSession('playback');
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
     await ctx.audioWorklet.addModule('js/capture-worklet.js');
     this.master = ctx.createGain();
@@ -104,6 +113,7 @@ export class Engine {
     if (vid && camId) vid.deviceId = { exact: camId };
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    setAudioSession('play-and-record');
     const stream = await navigator.mediaDevices.getUserMedia({ audio, video: vid });
     this.stream = stream;
     this.streamKey = key;

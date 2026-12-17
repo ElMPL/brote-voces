@@ -1,0 +1,17 @@
+{
+  "name": "Brote Voces",
+  "short_name": "Brote Voces",
+  "description": "Cantá encima de tus canciones y sumá varias voces tuyas, con video o solo audio.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#dcf8f0",
+  "theme_color": "#5ad1b4",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

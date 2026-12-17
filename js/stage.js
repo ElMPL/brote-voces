@@ -50,6 +50,7 @@ export class Stage {
     if (take.videoBlob) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
       tile.url = URL.createObjectURL(take.videoBlob);
       v.src = tile.url;
       // los webm del MediaRecorder no traen duración: este truco hace que
@@ -90,6 +91,7 @@ export class Stage {
     if (withVideo) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.autoplay = true;
+      v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
       v.srcObject = new MediaStream(stream.getVideoTracks());
       v.play().catch(() => {});
       el.appendChild(v);

@@ -5,13 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Brote Voces</title>
   <meta name="theme-color" content="#5ad1b4">
-  <link rel="icon" href="assets/logo.png">
+  <link rel="icon" href="assets/brote.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Brote Voces">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="top">
     <div class="marca">
-      <img src="assets/logo.png" class="logo pixel" alt="Brote">
+      <img src="assets/brote.png" class="logo pixel" alt="Brote">
       <div>
         <h1>Brote <span>Voces</span></h1>
         <p class="sub" id="trackName">Sin canción todavía</p>
@@ -170,6 +176,7 @@
       <button class="btn primario" id="btnExpVideo" type="button">🎬 Exportar video</button>
       <button class="btn" id="btnExpWav" type="button">🎵 Solo audio (WAV)</button>
     </div>
+    <button class="btn primario ancho" id="btnCompartir" type="button" hidden>📤 Compartir o guardar</button>
   </dialog>
 
   <div class="toast" id="toast"></div>

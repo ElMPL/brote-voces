@@ -111,6 +111,8 @@ function refresh() {
 
 function updButtons() {
   const m = ui.mode;
+  if (m === 'idle' || m === 'busy') keepAwake(false);
+  else keepAwake(true);
   $('#btnPlay').classList.toggle('activo', m === 'play');
   $('#btnRec').classList.toggle('activo', m === 'rec' || m === 'count');
   $('#btnPlay').disabled = m === 'rec' || m === 'count' || m === 'busy' || m === 'export';
@@ -258,6 +260,11 @@ async function toggleRec() {
   if (ui.mode === 'play') stopPlay(false);
   await eng.resume();
   const wantVideo = ui.recMode === 'video';
+  keepAwake(true);
+  if (eng.latency == null && !sessionStorage.getItem('tipLat')) {
+    sessionStorage.setItem('tipLat', '1');
+    toast('Consejo: medí el desfase de tu equipo en Ajustes para que las voces caigan justas', 5000);
+  }
   try {
     await ensureInput(wantVideo);
   } catch (e) {
@@ -448,6 +455,8 @@ function openExport() {
   document.querySelectorAll('#fmtVideo button').forEach((b) => b.classList.toggle('on', b.dataset.fmt === ui.exportFmt));
   $('#exportEstado').textContent = '';
   $('#exportBar').style.width = '0';
+  $('#btnCompartir').hidden = true;
+  pendingFile = null;
   $('#dlgExportar').showModal();
   const pv = $('#exportCanvas');
   requestAnimationFrame(() => {
@@ -468,6 +477,7 @@ async function doExportVideo() {
   await eng.resume();
   ui.mode = 'export';
   updButtons();
+  $('#btnCompartir').hidden = true;
   $('#btnExpVideo').textContent = '⏹ Cancelar';
   $('#btnExpWav').disabled = true;
   $('#exportEstado').textContent = 'Grabando el video final… dejá esta pestaña a la vista.';
@@ -476,8 +486,7 @@ async function doExportVideo() {
   ui.exportJob = job;
   try {
     const { blob, ext } = await job.done;
-    download(blob, `${safeName()}.${ext}`);
-    $('#exportEstado').textContent = `¡Listo! Se bajó "${safeName()}.${ext}".`;
+    $('#exportEstado').textContent = '¡Listo! ' + deliver(blob, `${safeName()}.${ext}`);
   } catch (e) {
     $('#exportEstado').textContent = e.message === 'cancelado' ? 'Exportación cancelada.' : 'Falló la exportación: ' + e.message;
   }
@@ -492,12 +501,44 @@ async function doExportWav() {
   $('#exportEstado').textContent = 'Mezclando…';
   try {
     const buf = await renderMix(eng);
-    download(wavBlob(buf), `${safeName()}.wav`);
-    $('#exportEstado').textContent = `¡Listo! Se bajó "${safeName()}.wav".`;
+    $('#exportEstado').textContent = '¡Listo! ' + deliver(wavBlob(buf), `${safeName()}.wav`);
   } catch (e) {
     console.error(e);
     $('#exportEstado').textContent = 'No pude mezclar: ' + e.message;
   }
+}
+
+// En el celular el archivo se comparte (Fotos, WhatsApp, Archivos…); en la PC se baja.
+let pendingFile = null;
+function deliver(blob, name) {
+  const file = new File([blob], name, { type: blob.type.split(';')[0] });
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    pendingFile = file;
+    $('#btnCompartir').hidden = false;
+    return 'Tocá "Compartir o guardar" para mandarlo o guardarlo en tu teléfono.';
+  }
+  download(blob, name);
+  return `Se bajó "${name}".`;
+}
+async function shareFile() {
+  if (!pendingFile) return;
+  try { await navigator.share({ files: [pendingFile], title: pendingFile.name }); }
+  catch (e) { if (e.name !== 'AbortError') { download(pendingFile, pendingFile.name); } }
+}
+
+// Que la pantalla no se apague a mitad de una canción
+let wakeLock = null, wakeBusy = false;
+async function keepAwake(on) {
+  if (wakeBusy || !navigator.wakeLock || on === !!wakeLock) return;
+  wakeBusy = true;
+  try {
+    if (on) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else { const l = wakeLock; wakeLock = null; await l.release(); }
+  } catch { wakeLock = null; }
+  wakeBusy = false;
 }
 
 function safeName() {
@@ -567,6 +608,7 @@ function bindUI() {
   }));
   $('#btnExpVideo').addEventListener('click', doExportVideo);
   $('#btnExpWav').addEventListener('click', doExportWav);
+  $('#btnCompartir').addEventListener('click', shareFile);
   $('#dlgExportar').addEventListener('cancel', (e) => { if (ui.exportJob) e.preventDefault(); });
   $('#dlgExportar').addEventListener('close', () => { if (ui.exportJob) ui.exportJob.cancel(); });
 
@@ -649,6 +691,7 @@ async function init() {
   refresh();
   requestAnimationFrame(loop);
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   await restore();
 }
 

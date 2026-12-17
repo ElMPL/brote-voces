@@ -72,7 +72,7 @@ button, select, input { font-family: inherit; color: inherit; }
 .marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .logo {
   width: 58px; height: auto; border-radius: 14px; border: 3px solid var(--tinta);
-  box-shadow: var(--sombra); background: #2b7f73;
+  box-shadow: var(--sombra); background: var(--agua-50); padding: 4px;
   animation: saltito 2.4s ease-in-out infinite;
 }
 @keyframes saltito { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
@@ -269,11 +269,43 @@ input[type=range] { accent-color: var(--brote); height: 22px; cursor: pointer; }
 .toast.on { opacity: 1; translate: -50% 0; }
 
 /* ---------- celular ---------- */
+button, .btn, label, .seg, .tono { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.dlg { overflow: auto; }
+.aviso { max-width: 92%; white-space: normal; text-align: center; }
+
 @media (max-width: 860px) {
-  .layout { grid-template-columns: 1fr; }
-  .escenario { height: 52vh; min-height: 280px; }
-  .voces { max-height: none; }
+  body {
+    gap: 10px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      calc(150px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .layout { display: contents; }
+  .top { order: 0; flex-wrap: nowrap; }
+  .escenario { order: 1; height: min(64vh, 140vw); min-height: 300px; }
+  .linea { order: 2; }
+  .voces { order: 3; max-height: none; }
+  .transporte {
+    position: fixed; z-index: 20; order: 4;
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    gap: 8px 10px; padding: 8px 10px; justify-content: space-between;
+  }
+  .logo { width: 42px; border-radius: 11px; }
+  h1 { font-size: 23px; }
+  .sub { max-width: 34vw; font-size: 13px; }
+  .acciones { gap: 6px; flex-wrap: nowrap; }
+  .acciones .btn { padding: 9px 11px; }
   .acciones .btn span { display: none; }
-  .tiempo { min-width: 0; font-size: 19px; }
-  .vumetro { order: 9; max-width: none; flex-basis: 100%; }
+  .acciones .btn svg { font-size: 18px; }
+  .tiempo { min-width: 0; font-size: 18px; }
+  .vumetro { display: none; }
+  .redondo { width: 44px; height: 44px; }
+  .redondo.grande { width: 56px; height: 56px; }
+  .seg button { padding: 8px 8px; font-size: 13px; }
+  .tono { gap: 5px; }
+  .tono .mini { width: 32px; height: 32px; }
+  .tono output { min-width: 30px; font-size: 18px; }
+  .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .centro p { font-size: 15px; }
+  .cuenta { font-size: min(30vh, 160px); }
 }
