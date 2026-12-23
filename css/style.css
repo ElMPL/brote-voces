@@ -112,7 +112,7 @@ h1 span { color: var(--hoja); }
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px;
   pointer-events: none; transition: opacity .35s;
 }
-.centro canvas { width: min(34vh, 260px); height: auto; filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .22)); }
+.centro canvas { width: min(22vh, 240px); height: auto; filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .22)); }
 .centro p {
   margin: 0; max-width: 440px; text-align: center; color: #fff; font-weight: 800; font-size: 17px;
   text-shadow: 2px 2px 0 var(--tinta); padding: 0 16px;
@@ -353,7 +353,7 @@ button, .btn, label, .seg, .tono { touch-action: manipulation; -webkit-user-sele
   .tono .mini { width: 32px; height: 32px; }
   .tono output { min-width: 30px; font-size: 18px; }
   .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
-  .centro p { font-size: 15px; }
+  .centro p { font-size: 14px; }
   .cuenta { font-size: min(30vh, 160px); }
   #edOnda { height: 160px; }
   .dlg { padding: 12px; }
@@ -380,4 +380,8 @@ button, .btn, label, .seg, .tono { touch-action: manipulation; -webkit-user-sele
   .canal .cnom { width: 86px; }
   .canal .cvol { display: none; }
   .mezcla { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 385px) {
+  .tabs { gap: 4px; }
+  .tabs button { padding: 8px 1px; font-size: 11px; }
 }
