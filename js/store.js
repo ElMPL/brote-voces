@@ -28,3 +28,4 @@ export const get = (k) => req('readonly', (s) => s.get(k));
 export const set = (k, v) => req('readwrite', (s) => s.put(v, k));
 export const del = (k) => req('readwrite', (s) => s.delete(k));
 export const clear = () => req('readwrite', (s) => s.clear());
+export const keys = () => req('readonly', (s) => s.getAllKeys());

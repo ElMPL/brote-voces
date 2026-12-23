@@ -42,8 +42,8 @@
 
   <main class="layout">
     <section class="escenario" id="stage">
-      <div class="hojitas" aria-hidden="true"></div>
-      <div class="tiles" id="tiles"></div>
+      <canvas id="pantalla" hidden></canvas>
+      <div id="videos" aria-hidden="true"></div>
       <div class="centro" id="centro">
         <canvas id="stageBrote" class="pixel" width="32" height="32"></canvas>
         <p id="stageMsg"></p>
@@ -57,26 +57,14 @@
         <div class="barra"><i id="busyBar"></i></div>
       </div>
     </section>
-
-    <aside class="panel voces">
-      <div class="voces-head">
-        <h2>Voces</h2>
-        <span class="contador" id="countVoces">0</span>
-      </div>
-      <div class="pista-ctrl" id="pistaCtrl">
-        <span class="chip pista"></span>
-        <span class="nombre-pista">Pista</span>
-        <div class="botones">
-          <input type="range" id="volPista" min="0" max="1.5" step="0.01" value="1" title="Volumen de la pista">
-          <button class="mini" id="btnEditarPista" type="button" title="Cortar la canción" hidden>✂️</button>
-        </div>
-      </div>
-      <ul id="listaVoces"></ul>
-      <p class="vacio" id="vacio">Todavía no grabaste ninguna voz.<br>Tocá <b>●</b> para la primera.</p>
-    </aside>
+    <aside class="panel inspector" id="inspector"></aside>
   </main>
 
   <section class="panel transporte">
+    <div class="seg" id="modoSong" title="Qué suena: el patrón solo o la canción entera">
+      <button data-pat="1" type="button">PAT</button>
+      <button data-pat="0" type="button">SONG</button>
+    </div>
     <div class="grupo">
       <button class="redondo" id="btnInicio" title="Al principio (Inicio)">
         <svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg>
@@ -89,23 +77,69 @@
         <svg class="i-rec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>
         <svg class="i-stop" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg>
       </button>
+      <button class="redondo" id="btnLoop" title="Repetir un pedazo (L)">
+        <svg viewBox="0 0 16 16"><path d="M4 4h6V1.5L14 5l-4 3.5V6H5v3H3V5zM12 12H6v2.5L2 11l4-3.5V10h5V7h2v4z"/></svg>
+      </button>
     </div>
-    <div class="tiempo"><b id="tNow">0:00.0</b><span id="tDur">/ 0:00</span></div>
+    <div class="tiempo"><b id="tNow">0:00.0</b><span id="tDur">/ 0:00</span><em id="tCompas">1.1</em></div>
     <div class="seg" id="modoGrab" title="Qué grabar en la próxima voz">
-      <button data-modo="video">🎥 Video</button>
-      <button data-modo="audio">🎙️ Audio</button>
-    </div>
-    <div class="tono" title="Tono de la canción en semitonos">
-      <span class="etq">Tono</span>
-      <button class="mini" id="tonoMenos" title="Bajar medio tono">♭</button>
-      <output id="tonoVal">0</output>
-      <button class="mini" id="tonoMas" title="Subir medio tono">♯</button>
+      <button data-modo="video">🎥 <span>Video</span></button>
+      <button data-modo="audio">🎙️ <span>Audio</span></button>
     </div>
     <div class="vumetro" title="Nivel del micrófono"><i id="vu"></i></div>
   </section>
 
-  <section class="panel linea">
-    <canvas id="timeline"></canvas>
+  <section class="panel trabajo">
+    <div class="barra-fl">
+      <nav class="tabs" id="tabs">
+        <button data-tab="playlist" title="Playlist (1)">🎬 Playlist</button>
+        <button data-tab="ritmo" title="Ritmo (2)">🥁 Ritmo</button>
+        <button data-tab="piano" title="Piano roll (3)">🎹 Piano roll</button>
+        <button data-tab="mezcla" title="Mezclador (4)">🎚️ Mezclador</button>
+      </nav>
+      <div class="tempo">
+        <button class="mini" id="btnDeshacer" title="Deshacer (Ctrl+Z)">↶</button>
+        <button class="mini" id="btnRehacer" title="Rehacer (Ctrl+Y)">↷</button>
+        <label class="bpm" title="Tempo de la grilla y de los patrones"><input type="number" id="bpm" min="40" max="240" step="0.01" inputmode="decimal"> BPM</label>
+        <button class="mini texto" id="btnTap" title="Tocá al ritmo varias veces">TAP</button>
+        <button class="mini" id="btnMetro" title="Metrónomo (solo lo escuchás vos)">⏱️</button>
+        <button class="mini texto" id="btnMasTempo" title="Acomodar la grilla a la canción">⋯</button>
+        <div class="tono" title="Tono de la canción en semitonos">
+          <span class="etq">Tono</span>
+          <button class="mini" id="tonoMenos" title="Bajar medio tono">♭</button>
+          <output id="tonoVal">0</output>
+          <button class="mini" id="tonoMas" title="Subir medio tono">♯</button>
+        </div>
+      </div>
+      <div class="tempo-extra" id="tempoExtra" hidden>
+        <button class="btn chico" id="btnDetectar">🔎 Detectar el tempo</button>
+        <button class="btn chico" id="btnMitad">÷2</button>
+        <button class="btn chico" id="btnDoble">×2</button>
+        <button class="btn chico" id="btnUno" title="El compás 1 pasa a empezar donde está el cabezal">El compás 1 empieza acá</button>
+        <button class="btn chico" id="btnMenosT">◀ un tiempo</button>
+        <button class="btn chico" id="btnMasT">un tiempo ▶</button>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-playlist">
+      <div class="herr" id="herr"></div>
+      <div class="pl">
+        <div class="pl-cab" id="plCab"></div>
+        <canvas id="playlist"></canvas>
+      </div>
+      <input type="range" id="plScroll" min="0" max="1000" value="0" title="Moverse por la canción" aria-label="Moverse por la canción">
+    </div>
+    <div class="tab" id="tab-ritmo" hidden>
+      <div class="barra-pat" id="rackBarra"></div>
+      <div class="rack" id="rackLista"></div>
+    </div>
+    <div class="tab" id="tab-piano" hidden>
+      <div class="barra-pat" id="prBarra"></div>
+      <div class="pr-caja" id="prCaja"><canvas id="prCanvas"></canvas></div>
+    </div>
+    <div class="tab" id="tab-mezcla" hidden>
+      <div class="mezcla"><div class="tiras" id="mxTiras"></div><div class="fxs" id="mxFx"></div></div>
+    </div>
   </section>
 
   <dialog id="dlgAjustes" class="panel dlg">
@@ -146,7 +180,6 @@
     </div>
 
     <label class="check"><input type="checkbox" id="chkMonitor"> Escucharme mientras grabo <small>(mejor con auriculares con cable)</small></label>
-    <label class="check"><input type="checkbox" id="chkTodas"> Mostrar todas las voces siempre <small>(si no, aparecen a medida que suenan)</small></label>
     <div class="campo">
       <label for="selCuenta">Cuenta regresiva antes de grabar</label>
       <select id="selCuenta">
@@ -171,6 +204,7 @@
         <button data-fmt="horizontal" type="button">Horizontal 16:9</button>
       </div>
     </div>
+    <label class="check"><input type="checkbox" id="chkFirma"> Firmar con Brote y el nombre de la canción</label>
     <p class="ayuda">El video se arma reproduciendo la canción entera, así que tarda lo mismo que dura. Dejá esta pestaña a la vista mientras tanto.</p>
     <div class="vista-export"><canvas id="exportCanvas"></canvas></div>
     <div class="barra"><i id="exportBar"></i></div>
@@ -204,6 +238,7 @@
       <button class="btn" id="edRecortar" type="button">✂️ Dejar solo la selección</button>
       <button class="btn" id="edBorrar" type="button">🧽 Borrar la selección</button>
       <button class="btn" id="edDividir" type="button">➗ Dividir en el cursor</button>
+      <button class="btn" id="edGolpe" type="button">🥁 Usar la selección como golpe</button>
     </div>
     <div class="fila">
       <button class="btn" id="edDeshacer" type="button">↶ Deshacer</button>

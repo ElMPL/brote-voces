@@ -1,58 +1,88 @@
-// Grilla de mosaicos que se reacomoda sola, con animación al entrar y salir.
+// La pantalla se reparte en celdas fijas, una por voz: la principal en el
+// centro y las demás alrededor. Con 9 voces cada una es 1/9 de la pantalla.
 
-/** Calcula rectángulos para n mosaicos dentro de W×H. */
-export function gridRects(n, W, H, gap) {
-  if (!n) return [];
-  let best = null;
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    let w = (W - gap * (cols + 1)) / cols;
-    let h = (H - gap * (rows + 1)) / rows;
-    if (w <= 0 || h <= 0) continue;
-    // ni muy apaisados ni muy finitos
-    if (w / h > 1.35) w = h * 1.35;
-    if (w / h < 0.72) h = w / 0.72;
-    const area = w * h;
-    if (!best || area > best.area + 1) best = { cols, rows, w, h, area };
-  }
-  const { cols, rows, w, h } = best;
-  const rects = [];
-  const totalH = rows * h + (rows - 1) * gap;
-  const y0 = (H - totalH) / 2;
-  for (let i = 0; i < n; i++) {
-    const r = Math.floor(i / cols);
-    const inRow = r === rows - 1 ? n - r * cols : cols;
-    const c = i - r * cols;
-    const rowW = inRow * w + (inRow - 1) * gap;
-    const x0 = (W - rowW) / 2;
-    rects.push({ x: x0 + c * (w + gap), y: y0 + r * (h + gap), w, h });
-  }
-  return rects;
+/** Orden de encendido: primero el centro, después lo más cercano, en sentido horario desde arriba. */
+function ordenar(rects, W, H) {
+  const k = (r) => {
+    const x = (r.x + r.w / 2) / W - 0.5, y = (r.y + r.h / 2) / H - 0.5;
+    const ang = Math.atan2(x, -y);
+    return [Math.round(Math.hypot(x, y) * 1000), ang < -1e-6 ? ang + Math.PI * 2 : ang];
+  };
+  return rects.map((r) => ({ r, k: k(r) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1]).map((o) => o.r);
 }
 
-export class AnimLayout {
-  constructor() { this.items = new Map(); }
-  /** ids visibles en orden; devuelve Map id → {x,y,w,h,a,s}. */
-  update(ids, W, H, dt, gap = 12) {
-    const rects = gridRects(ids.length, W, H, gap);
-    const k = 1 - Math.exp(-dt * 9);
-    const seen = new Set();
-    ids.forEach((id, i) => {
-      const r = rects[i];
-      let it = this.items.get(id);
-      if (!it) { it = { ...r, a: 0, s: 0.55 }; this.items.set(id, it); }
-      it.x += (r.x - it.x) * k; it.y += (r.y - it.y) * k;
-      it.w += (r.w - it.w) * k; it.h += (r.h - it.h) * k;
-      it.a += (1 - it.a) * k; it.s += (1 - it.s) * k;
-      it.on = true;
-      seen.add(id);
-    });
-    for (const [id, it] of this.items) {
-      if (seen.has(id)) continue;
-      it.on = false;
-      it.a += (0 - it.a) * k * 1.4; it.s += (0.8 - it.s) * k;
-      if (it.a < 0.02) this.items.delete(id);
+/** Filas de celdas que tapan toda la pantalla (o columnas, si `giro`). */
+function filas(cuentas, W, H, giro) {
+  const out = [], R = cuentas.length;
+  cuentas.forEach((m, r) => {
+    for (let c = 0; c < m; c++) {
+      out.push(giro
+        ? { x: (r * W) / R, y: (c * H) / m, w: W / R, h: H / m }
+        : { x: (c * W) / m, y: (r * H) / R, w: W / m, h: H / R });
     }
-    return this.items;
+  });
+  return out;
+}
+
+function puntaje(rects, sobra) {
+  const areas = rects.map((r) => r.w * r.h);
+  const media = areas.reduce((a, b) => a + b, 0) / areas.length;
+  const desvio = Math.sqrt(areas.reduce((s, a) => s + (a - media) ** 2, 0) / areas.length) / media;
+  // una cara entra bien en celdas casi cuadradas o un poco verticales
+  const forma = rects.reduce((s, r) => s + Math.abs(Math.log(r.w / r.h / 0.9)), 0) / rects.length;
+  return forma + desvio * 0.6 + sobra * 0.35;
+}
+
+const memo = new Map();
+
+/**
+ * Celdas para n voces en W×H; la primera es la principal.
+ * igual = todas del mismo tamaño (con algunas cantidades no hay un centro exacto).
+ */
+export function celdas(n, W, H, igual = false) {
+  if (n <= 0) return [];
+  if (n === 1) return [{ x: 0, y: 0, w: W, h: H }];
+  const clave = [n, W, H, igual].join();
+  if (memo.has(clave)) return memo.get(clave);
+  let mejor = null;
+  const probar = (rects, sobra = 0, extra = 0) => {
+    const p = puntaje(rects, sobra) + extra;
+    if (!mejor || p < mejor.p - 1e-9) mejor = { p, rects };
+  };
+  // 9 (3×3), 15 y 25 llenan justo una grilla con centro: todas iguales y la principal en el medio
+  const justa = { 9: [3, 3], 15: H > W ? [3, 5] : [5, 3], 25: [5, 5] }[n];
+  if (justa) {
+    probar(filas(new Array(justa[1]).fill(justa[0]), W, H, false));
+  } else if (!igual && n > 2) {
+    for (const giro of [false, true]) {
+      for (let R = 1; R <= 7; R += 2) {
+        for (let m = 1; m <= n; m += 2) {
+          const resto = n - m;
+          if (R === 1 ? resto : resto < R - 1) continue;
+          const cuentas = new Array(R).fill(0), medio = (R - 1) / 2;
+          cuentas[medio] = m;
+          // las demás se reparten de afuera hacia adentro, abajo primero
+          const orden = [];
+          for (let i = 0; i < medio; i++) orden.push(R - 1 - i, i);
+          for (let i = 0; i < resto; i++) cuentas[orden[i % orden.length]]++;
+          const rects = filas(cuentas, W, H, giro);
+          const max = Math.max(...rects.map((r) => r.w * r.h));
+          const ppal = ordenar(rects, W, H)[0];
+          probar(rects, 0, (1 - (ppal.w * ppal.h) / max) * 2.4); // que la principal no sea la más chica
+        }
+      }
+    }
+  } else {
+    for (let c = 1; c <= n; c++) {
+      const f = Math.ceil(n / c), sobra = c * f - n;
+      probar(filas(new Array(f).fill(c), W, H, false), sobra);
+    }
   }
+  const rects = ordenar(mejor.rects, W, H).slice(0, n).map((r) => {
+    const x = Math.round(r.x), y = Math.round(r.y);
+    return { x, y, w: Math.round(r.x + r.w) - x, h: Math.round(r.y + r.h) - y };
+  });
+  if (memo.size > 80) memo.clear();
+  memo.set(clave, rects);
+  return rects;
 }

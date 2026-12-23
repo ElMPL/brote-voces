@@ -16,20 +16,30 @@ Hace falta Chrome o Edge. El navegador deja usar el micrófono y la cámara solo
 
 ## Cómo se usa
 
-1. **Canción**: subí un mp3, wav, m4a, ogg o un video (también se puede arrastrar el archivo a la página). Sin canción podés grabar a capela.
-2. **Tono** ♭ ♯: sube o baja la canción de a medio tono sin cambiar la velocidad.
-3. Elegí **🎥 Video** o **🎙️ Audio** y tocá **●**. Después de la cuenta regresiva arranca la pista y se graba tu voz.
-4. Cuando termina, el cabezal vuelve al lugar donde empezaste: tocá ● otra vez para grabar otra voz encima mientras escuchás las anteriores.
-5. Hacé clic en la línea de tiempo para empezar desde otro punto.
-6. **Cortar (✂️)**: cada voz y la canción tienen un editor. Arrastrás sobre la onda para elegir una parte (con − y + hacés zoom, y podés mover los bordes de la selección) y elegís:
-   - *Dejar solo la selección*: recorta el principio y el final.
-   - *Borrar la selección*: ese tramo queda en silencio y el resto no se corre del tiempo. Si es una voz con video, el video tampoco aparece en esa parte.
-   - *Dividir en el cursor*: parte una voz en dos, cada una con su volumen.
-   - *Deshacer* y *Volver al original*: los cortes nunca borran la grabación original.
-   Si recortás el principio de la canción, todas las voces se corren con ella y siguen en el tiempo.
-7. **Exportar**: video final (vertical, cuadrado u horizontal, en mp4 si el navegador puede) o solo el audio (WAV).
+Es un estudio al estilo FL Studio, pero cada voz tiene su video.
 
-Atajos: Espacio reproduce o pausa, R graba, Inicio vuelve al principio.
+**La pantalla** es un rectángulo negro repartido en celdas, una por voz. Cada celda se prende con su video solo mientras esa voz se escucha. La principal (★) va en el centro y las demás alrededor: con 9 voces es una grilla de 3×3. En el panel *Pantalla* (sin nada elegido) se cambia el formato, el tamaño de las celdas y si se prenden cuando suena o todo el clip.
+
+**Grabar**: subí la canción (o grabá a capela), elegí 🎥 Video o 🎙️ Audio y tocá ●. Al terminar, el cabezal vuelve a donde empezaste para sumar otra voz encima. **Tono** ♭ ♯ sube o baja la canción sin cambiar la velocidad.
+
+**1 · Playlist**: la línea de tiempo con la canción, una pista por voz y los patrones.
+- Herramientas: mover y estirar, dibujar patrones, cortar, deslizar, silenciar, borrar y curva de volumen. 🧲 elige a qué se pegan los clips (Alt lo suelta).
+- Cada pista tiene ★ (al centro), M (silenciar) y S (solo). El bucle (L) repite un pedazo.
+- Al elegir un clip, a la derecha aparecen volumen, tono, entrada y salida suaves, ajuste fino, armonía en otra pista y *Editar el audio*: dejar solo una parte, borrarla, dividirla o usarla como golpe.
+
+**2 · Ritmo**: secuenciador por pasos con batería, instrumentos, ritmos listos y swing. *Usar como golpe* convierte un pedazo de tu voz en un sonido del ritmo: cada paso lo dispara con su video.
+
+**3 · Piano roll**: notas de cada sonido, con escalas, acordes y fuerza.
+
+**4 · Mezclador**: volumen, paneo, M/S y efectos por pista (corte de graves, ecualizador, saturación, compresor, eco y reverb), con ajustes listos.
+
+**Tempo**: se detecta al subir la canción. Si no cae justo, TAP o el botón ··· (mitad, doble, "compás 1 acá"). **PAT** toca solo el patrón y **SONG** la canción entera.
+
+**Exportar**: video final (en mp4 si el navegador puede) o solo el audio (WAV).
+
+Atajos: Espacio reproduce, R graba, Inicio vuelve al principio, L bucle, 1 a 4 pestañas, E P C S T D A herramientas, Supr borra, Ctrl+Z / Ctrl+Y deshacer y rehacer, Ctrl+B duplica.
+
+No incluye: plugins VST, MIDI, separar voz e instrumentos ni estirar el tiempo de un audio.
 
 ## Sin desfase
 
@@ -45,12 +55,15 @@ El proyecto se guarda solo en el navegador (IndexedDB). *Empezar un proyecto nue
 
 ## Archivos
 
-- `js/engine.js`: audio, grabación, compensación de desfase y alineación del video
-- `js/capture-worklet.js`: captura del micrófono muestra por muestra
+- `js/main.js`: une todo (interfaz, guardado, deshacer, panel de la derecha)
+- `js/engine.js`: audio, grabación, compensación de desfase, clips, patrones y mezcla final
+- `js/capture-worklet.js`, `js/calibrate.js`: captura muestra por muestra y medición del desfase
+- `js/stage.js`, `js/layout.js`: la pantalla negra y el reparto de celdas
+- `js/playlist.js`, `js/rack.js`, `js/pianoroll.js`, `js/mixer.js`, `js/editor.js`: cada ventana del estudio
+- `js/fx.js`, `js/fx-worklet.js`: efectos y compresor sin demora
+- `js/sonidos.js`, `js/ritmo.js`: batería, instrumentos, ritmos, escalas y detección de tempo
 - `js/pitch-worker.js`: cambio de tono (vocoder de fase)
-- `js/calibrate.js`: medición del desfase
-- `js/stage.js`, `js/layout.js`: mosaicos de video que aparecen a medida que suenan
-- `js/timeline.js`, `js/export.js`, `js/store.js`, `js/brote.js` (Brote en pixel art, portado de `dev/brote/src/Sprite.cs`)
+- `js/export.js`, `js/store.js`, `js/brote.js` (Brote en pixel art, portado de `dev/brote/src/Sprite.cs`)
 
 ## Publicar cambios
 

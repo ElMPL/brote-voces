@@ -1,7 +1,7 @@
 // Editor de audio: elegís una parte de una voz (o de la canción) y la cortás.
 // Trabaja sobre la grabación original, así los cortes se pueden deshacer y
 // todo sigue en el tiempo de la canción.
-import { fmt } from './timeline.js';
+import { fmt } from './playlist.js';
 import { addSilence, cleanEdit } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
@@ -44,7 +44,8 @@ export class Editor {
     $('#edRecortar').addEventListener('click', () => this.keepSel());
     $('#edBorrar').addEventListener('click', () => this.eraseSel());
     $('#edDividir').addEventListener('click', () => this.split());
-    $('#edDeshacer').addEventListener('click', () => { this.stop(); this.h.undo(); this.refreshData(); });
+    $('#edDeshacer').addEventListener('click', async () => { this.stop(); await this.h.undo(); this.sel = null; this.reenganchar(); });
+    $('#edGolpe').addEventListener('click', () => { if (this.sel) { this.stop(); this.h.golpe(this.target.take, this.sel[0], this.sel[1]); this.dlg.close(); } });
     $('#edOriginal').addEventListener('click', () => {
       this.stop();
       this.h.setEdit(this.target, cleanEdit(null));
@@ -61,8 +62,8 @@ export class Editor {
     this.sel = null;
     this.cursor = this.edit().in;
     const isTake = target.kind === 'take';
-    $('#edTitulo').textContent = isTake ? `Editar ${target.take.name}` : 'Editar la canción';
-    $('#edDividir').hidden = !isTake;
+    $('#edTitulo').textContent = isTake ? `Editar ${this.eng.voz(target.take.voz)?.name || 'la voz'}` : 'Editar la canción';
+    $('#edDividir').hidden = $('#edGolpe').hidden = !isTake;
     $('#edSoloTxt').textContent = isTake ? 'Solo esta voz' : 'Solo la canción';
     $('#edAyuda').textContent = isTake
       ? 'Arrastrá sobre la onda para elegir una parte. Lo que borrás queda en silencio, así el resto sigue justo en el tiempo.'
@@ -73,14 +74,21 @@ export class Editor {
     requestAnimationFrame(loop);
   }
 
+  /** Después de deshacer, los clips son objetos nuevos: se busca el mismo por id. */
+  reenganchar() {
+    if (this.target?.kind === 'take') this.target = { kind: 'take', take: this.eng.clip(this.target.take.id) };
+    this.refreshData();
+    if (this.target) this.cursor = this.clampRaw(this.cursor);
+  }
+
   refreshData() {
     const t = this.target;
     if (!t) return;
     if (t.kind === 'take') {
-      if (!this.eng.takes.includes(t.take)) { this.dlg.close(); return; }
+      if (!this.eng.takes.includes(t.take)) { this.target = null; this.dlg.close(); return; }
       this.chs = [t.take.raw];
       this.sr = t.take.sampleRate;
-      this.color = t.take.color;
+      this.color = this.eng.voz(t.take.voz)?.color || '#74dec6';
     } else {
       const raw = this.eng.track.raw;
       this.chs = [];
@@ -211,11 +219,11 @@ export class Editor {
       const src = ctx.createBufferSource();
       if (this.target.kind === 'take') {
         src.buffer = this.target.take.buffer;
-        src.connect(this.eng.takesBus);
+        src.connect(this.eng.mz.tira('v' + this.target.take.voz).input);
         src.start(ctx.currentTime + 0.03, a - e.in, b - a);
       } else {
         src.buffer = this.eng.current || this.eng.track.buffer;
-        src.connect(this.eng.trackGain);
+        src.connect(this.eng.mz.tira('song').input);
         src.start(ctx.currentTime + 0.03, a - e.in, b - a);
       }
       this.solo = { src, t0: ctx.currentTime + 0.03, a, b };
@@ -255,7 +263,7 @@ export class Editor {
     const el = $('#edInfo');
     if (el.textContent !== info) el.textContent = info;
     $('#edRecortar').disabled = !this.sel;
-    $('#edBorrar').disabled = !this.sel;
+    $('#edBorrar').disabled = $('#edGolpe').disabled = !this.sel;
     $('#edDividir').disabled = !(this.cursor > e.in + 0.05 && this.cursor < out - 0.05) || !!this.sel;
     $('#edDeshacer').disabled = !this.h.canUndo();
     $('#edOriginal').disabled = e.in === 0 && e.out == null && !e.sil.length;
